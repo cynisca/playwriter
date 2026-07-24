@@ -23,9 +23,51 @@ export class ScopedFS {
     // Default allowed directories: session cwd, /tmp, os.tmpdir()
     const defaultDirs = [this.baseDir, '/tmp', os.tmpdir()]
 
-    // Use provided dirs or defaults, resolve all to absolute paths
+    // Use provided dirs or defaults, resolve all to absolute paths. Also
+    // realpath them: on macOS /tmp is a symlink to /private/tmp, so without
+    // this a candidate path canonicalized to /private/tmp/... would fail
+    // containment against an allowlist entry still spelled /tmp. Root dirs
+    // are expected to exist, so realpathSync should succeed; fall back to
+    // the resolved (non-canonical) path if it doesn't.
     const dirs = allowedDirs ?? defaultDirs
-    this.allowedDirs = [...new Set(dirs.map((d) => path.resolve(d)))]
+    this.allowedDirs = [...new Set(dirs.map((d) => this.realpathOrResolve(d)))]
+  }
+
+  /**
+   * realpath a path, falling back to path.resolve() if it doesn't exist
+   * (or realpath otherwise fails). Used for allowlist roots, which are
+   * expected to exist but shouldn't hard-crash construction if one doesn't.
+   */
+  private realpathOrResolve(p: string): string {
+    const resolved = path.resolve(p)
+    try {
+      return fs.realpathSync(resolved)
+    } catch {
+      return resolved
+    }
+  }
+
+  /**
+   * Canonicalize a path for containment checks even when it doesn't exist yet
+   * (the common case for a write target). Walks up to the nearest existing
+   * ancestor, realpaths that ancestor (resolving any symlinked components,
+   * e.g. /tmp -> /private/tmp), then reattaches the not-yet-existing tail
+   * as plain path segments — those can't be symlinks since they don't exist.
+   */
+  private canonicalize(resolved: string): string {
+    let dir = resolved
+    const tail: string[] = []
+    while (true) {
+      try {
+        const real = fs.realpathSync(dir)
+        return tail.length ? path.join(real, ...tail.reverse()) : real
+      } catch {
+        const parent = path.dirname(dir)
+        if (parent === dir) return resolved // reached filesystem root without a hit; give up canonicalizing
+        tail.push(path.basename(dir))
+        dir = parent
+      }
+    }
   }
 
   /**
@@ -45,8 +87,9 @@ export class ScopedFS {
     // If it's an absolute path, use it directly
     // If it's relative, resolve from the session cwd captured when the sandbox was created.
     const resolved = path.isAbsolute(filePath) ? path.resolve(filePath) : path.resolve(this.baseDir, filePath)
+    const canonical = this.canonicalize(resolved)
 
-    if (!this.isPathAllowed(resolved)) {
+    if (!this.isPathAllowed(canonical)) {
       const error = new Error(
         `EPERM: operation not permitted, access outside allowed directories: ${filePath}`,
       ) as NodeJS.ErrnoException
@@ -56,7 +99,7 @@ export class ScopedFS {
       error.path = filePath
       throw error
     }
-    return resolved
+    return canonical
   }
 
   // Sync methods

@@ -776,14 +776,49 @@ cli
   })
 
 cli
-  .command('session close <sessionId>', "Close a session's owned tab and drop the session")
+  .command('session close [sessionId]', "Close a session's owned tab and drop the session (defaults to the session for this directory, or PLAYWRITER_SESSION)")
   .option('--host <host>', 'Remote relay server host')
   .option('--token <token>', 'Authentication token (or use PLAYWRITER_TOKEN env var)')
-  .action(async (sessionId, options) => {
+  .action(async (sessionIdArg, options) => {
     const serverUrl = await getServerUrl(options.host)
 
     if (!options.host && !process.env.PLAYWRITER_HOST) {
       await ensureRelayServer({ logger: console })
+    }
+
+    // No id given: fall back to PLAYWRITER_SESSION, then to the single
+    // session (if any) whose cwd matches this directory — the common case of
+    // "close the session I've been using here". Ambiguous or empty matches
+    // get a clear usage error instead of a silent wrong guess.
+    let sessionId = sessionIdArg
+    if (!sessionId) {
+      sessionId = process.env.PLAYWRITER_SESSION
+    }
+    if (!sessionId) {
+      try {
+        const listResponse = await fetch(`${serverUrl}/cli/sessions`, {
+          headers: buildAuthHeaders({ token: options.token }),
+        })
+        const { sessions } = (await listResponse.json()) as { sessions: Array<{ id: string | number; cwd?: string }> }
+        const cwd = process.cwd()
+        const matches = sessions.filter((s) => s.cwd === cwd)
+        if (matches.length === 1) {
+          sessionId = String(matches[0].id)
+        } else {
+          console.error('Error: no session id given and none could be inferred.')
+          console.error(
+            matches.length === 0
+              ? `No active session has cwd ${cwd}.`
+              : `Multiple active sessions have cwd ${cwd}: ${matches.map((s) => s.id).join(', ')}.`,
+          )
+          console.error('Run `playwriter session list` and pass the id: playwriter session close <sessionId>')
+          process.exit(1)
+        }
+      } catch (error: any) {
+        console.error(`Error: could not list sessions to infer which to close: ${error.message}`)
+        console.error('Run `playwriter session list` and pass the id: playwriter session close <sessionId>')
+        process.exit(1)
+      }
     }
 
     try {
