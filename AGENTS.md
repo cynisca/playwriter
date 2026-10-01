@@ -1,11 +1,68 @@
 <!-- This AGENTS.md file is generated. Look for an agents.md package.json script to see what files to update instead. -->
 
+## instant browser use for coding agents
+
+Use `pwl` before raw `playwriter` when you need the user's browser:
+
+```bash
+pwl --help                                # quick command reference
+pwl profile list                         # choose profile if more than one
+pwl profile use <key>                    # save the default profile once
+pwl --profile <key> goto https://example.com
+pwl actions --find="Email"
+pwl act <ref> fill "me@example.com"
+pwl actions --find="Sign in"
+pwl act <ref> click
+pwl snapshot --find="account"              # only when surrounding context is needed
+pwl url
+pwl screenshot ./shot.png
+```
+
+For routine click and fill work, `pwl actions` followed by `pwl act` is the
+required default. Observe immediately before acting and refresh the action
+table after navigation or meaningful UI changes. Name-based `pwl click` /
+`pwl fill`, guessed selectors, and raw Playwright are compatibility escape
+hatches only when the indexed table cannot express the operation. Use
+`snapshot` for hierarchy, surrounding text, and non-interactive content.
+
+Usually omit `-s`: `pwl` derives the session from `CLAUDE_CODE_SESSION_ID`, so
+each coding agent gets a dedicated Chrome tab with shared cookies/logins. A
+saved default profile from `pwl profile use <key>` is applied automatically. In
+Codex's restricted sandbox, rerun `pwl` with escalation if local relay access
+fails with `fetch failed`, `ECONNREFUSED`, or `Operation not permitted`.
+
 this is the playwriter codebase
 
 the extension uses chrome.debugger to manage the user browser
 
 read ./README.md for an overview of how this extension and mcp work
 read playwriter/src/skill.md to understand the MCP docs (source of truth)
+
+## local agent browser tool
+
+This repo now also contains `pwl/`, the token-efficient wrapper that used to
+live in `~/playwriter-lean`. Treat `~/playwriter-fork` as the single source of
+truth. The global `pwl` command should point at `~/playwriter-fork/pwl/bin/pwl`.
+
+For Codex/browser automation, use `pwl` over raw `playwriter`: it derives the
+session from `CLAUDE_CODE_SESSION_ID`, auto-creates a dedicated tab per agent,
+and exposes generation-guarded indexed actions through `pwl actions` and
+`pwl act`. Use `pwl goto`, `pwl wait`, `pwl url`, and `pwl screenshot` for the
+remaining common operations.
+
+Multiple Chrome profiles are supported. Run `pwl profile list`, copy the `KEY`,
+then pass `pwl --profile <key> ...` or set `PWL_PROFILE=<key>`.
+
+Parallel agents on the same profile can each create their own tab. When
+switching to a profile with no active Playwriter tab while another profile
+still has one, Chrome may reject the first attach; `pwl` will name the blocking
+session IDs. Close only sessions you own with `pwl session close <id>`, or ask
+before closing another agent's session.
+
+In Codex's restricted sandbox, `pwl` may need escalated command permission to
+talk to the local relay at `127.0.0.1:19988`. If a `pwl` command fails with
+`fetch failed`, `ECONNREFUSED`, or `Operation not permitted`, rerun the exact
+command with escalation and request a persistent prefix rule for `["pwl"]`.
 
 ## backward compatibility
 

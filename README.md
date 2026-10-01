@@ -13,6 +13,12 @@
 
 Other browser MCPs spawn a fresh Chrome — no logins, no extensions, instantly flagged by bot detectors, double the memory. Playwriter connects to **your running browser** instead. One Chrome extension, full Playwright API, everything you're already logged into.
 
+For local coding agents on Fahim's machine, use the bundled `pwl/` wrapper.
+It is the consolidated home of the former `~/playwriter-lean` repo and exposes
+generation-guarded indexed actions. The default interaction loop is
+`pwl actions --find="..."` followed by `pwl act <ref> click|fill`; use snapshots
+when surrounding context or non-interactive content is needed.
+
 ## Installation
 
 1. [**Install Extension**](https://chromewebstore.google.com/detail/playwriter-mcp/jfeammnjpkecdekppnclgkkffahnhfhe) from Chrome Web Store

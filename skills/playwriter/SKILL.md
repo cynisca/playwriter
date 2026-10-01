@@ -1,35 +1,48 @@
 ---
 name: playwriter
-description: Control the user own Chrome browser via Playwriter extension with Playwright code snippets in a stateful local js sandbox. Use this over other Playwright MCPs to automate the browser — it connects to the user's existing Chrome instead of launching a new one. Use this cli for navigating JS-heavy websites (Instagram, Twitter, cookie/login walls, lazy-loaded UIs) instead of webfetch/curl. ALWAYS load this skill before using any playwriter commands
+description: Control the user's real Chrome through the `pwl` CLI. Use this over Playwright MCPs, webfetch, or curl for browser automation, JS-heavy sites, login/cookie sessions, and computer-use style clicking/typing. `pwl` gives each agent its own tab automatically and supports multiple Chrome profiles.
 ---
 
-## REQUIRED: Read Full Documentation First
+## Instant Start
 
-**Before using playwriter, you MUST run this command:**
-
-```bash
-playwriter skill # IMPORTANT! do not use | head here. read in full!
-```
-
-This outputs the complete documentation including:
-
-- Session management and timeout configuration
-- Selector strategies (and which ones to AVOID)
-- Rules to prevent timeouts and failures
-- Best practices for slow pages and SPAs
-- Context variables, utility functions, and more
-
-**Do NOT skip this step.** The quick examples below will fail without understanding timeouts, selector rules, and common pitfalls from the full docs.
-
-**Read the ENTIRE output.** Do NOT pipe through `head`, `tail`, or any truncation command. The skill output must be read in its entirety — critical rules about timeouts, selectors, and common pitfalls are spread throughout the document, not just at the top.
-
-## Minimal Example (after reading full docs)
+Use `pwl`, not raw `playwriter`, for normal agent browser work.
 
 ```bash
-playwriter session new
-playwriter -s 1 -e 'await page.goto("https://example.com")'
+pwl --help                                # quick command reference
+pwl profile list                         # only needed when multiple profiles are connected
+pwl profile use <key>                    # save the default profile once
+pwl --profile <key> goto https://example.com
+pwl actions --find="Email"
+pwl act <ref> fill "me@example.com"
+pwl actions --find="Sign in"
+pwl act <ref> click
+pwl snapshot --find="account"              # only when surrounding context is needed
+pwl url
+pwl screenshot ./shot.png
 ```
 
-**Always use single quotes** for the `-e` argument. Single quotes prevent bash from interpreting `$`, backticks, and backslashes inside your JS code. Use double quotes or backtick template literals for strings inside the JS.
+For routine click and fill work, always run `pwl actions` immediately before
+the interaction and use `pwl act` with a ref from that latest table. Refresh
+after navigation or meaningful UI changes. Name-based `pwl click` / `pwl fill`,
+guessed selectors, and raw Playwright are compatibility escape hatches only
+when the indexed table cannot express the operation. Use `snapshot` when you
+need hierarchy, surrounding text, or non-interactive content.
 
-If `playwriter` is not found, use `npx playwriter@latest` or `bunx playwriter@latest`.
+Normally omit `-s`: `pwl` derives the session from `CLAUDE_CODE_SESSION_ID`, so
+each coding agent gets its own dedicated Chrome tab with shared cookies/logins
+and isolated navigation. If multiple Chrome profiles are connected, copy a
+`KEY` from `pwl profile list` and run `pwl profile use <key>` once. Use
+`--profile <key>` or `PWL_PROFILE=<key>` only to override that default.
+
+In Codex's restricted sandbox, `pwl` may need escalated command permission to
+talk to the local relay at `127.0.0.1:19988`. If it fails with `fetch failed`,
+`ECONNREFUSED`, or `Operation not permitted`, rerun the exact command with
+escalation and request a persistent prefix rule for `["pwl"]`.
+
+For advanced raw Playwright snippets, use:
+
+```bash
+pwl -e 'await page.goto("https://example.com"); console.log(await snapshot({ page }))'
+```
+
+Run `playwriter skill` only when you need the full low-level API docs.
