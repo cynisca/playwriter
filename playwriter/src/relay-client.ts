@@ -136,10 +136,12 @@ export async function waitForConnectedExtensions(
     port?: number
     timeoutMs?: number
     pollIntervalMs?: number
+    /** After the first extension appears, keep polling briefly so other profiles can reconnect too. */
+    settleMs?: number
     logger?: { log: (...args: any[]) => void }
   } = {},
 ): Promise<ExtensionStatus[]> {
-  const { port = RELAY_PORT, timeoutMs = 5000, pollIntervalMs = 200, logger } = options
+  const { port = RELAY_PORT, timeoutMs = 5000, pollIntervalMs = 200, settleMs = 0, logger } = options
   const startTime = Date.now()
 
   logger?.log(pc.dim('Waiting for extension to connect...'))
@@ -147,8 +149,17 @@ export async function waitForConnectedExtensions(
   while (Date.now() - startTime < timeoutMs) {
     const extensions = await getExtensionsStatus(port)
     if (extensions.length > 0) {
-      logger?.log(pc.green('Extension connected'))
-      return extensions
+      let settled = extensions
+      const settleUntil = Date.now() + settleMs
+      while (Date.now() < settleUntil) {
+        await sleep(pollIntervalMs)
+        const next = await getExtensionsStatus(port)
+        if (next.length > settled.length) {
+          settled = next
+        }
+      }
+      logger?.log(pc.green(settled.length === 1 ? 'Extension connected' : `${settled.length} extensions connected`))
+      return settled
     }
     await sleep(pollIntervalMs)
   }
@@ -183,8 +194,20 @@ async function killRelayServer(options: { port: number; waitForFreeMs?: number }
  * - positive if v1 > v2
  */
 export function compareVersions(v1: string, v2: string): number {
-  const parts1 = v1.split('.').map(Number)
-  const parts2 = v2.split('.').map(Number)
+  const toVersionPart = (part: string): number => {
+    const numericPrefix = /^\d+/.exec(part)
+    if (!numericPrefix) {
+      return 0
+    }
+    return Number(numericPrefix[0])
+  }
+
+  const parts1 = v1.split('.').map((part) => {
+    return toVersionPart(part)
+  })
+  const parts2 = v2.split('.').map((part) => {
+    return toVersionPart(part)
+  })
   const len = Math.max(parts1.length, parts2.length)
 
   for (let i = 0; i < len; i++) {
@@ -198,9 +221,9 @@ export function compareVersions(v1: string, v2: string): number {
 }
 
 /**
- * Check if the running playwriter package is older than the version the extension was built with.
- * The extension bundles the playwriter version at build time. If the extension reports a newer
- * version, it means the user's CLI/MCP needs updating.
+ * Check whether the running playwriter package and connected extension were built
+ * from different package versions. A newer extension means CLI/MCP needs updating;
+ * an older extension means that specific Chrome profile needs its extension reloaded.
  * Returns a warning message if outdated, null otherwise.
  */
 export function getExtensionOutdatedWarning(extensionPlaywriterVersion: string | null | undefined): string | null {
@@ -209,6 +232,9 @@ export function getExtensionOutdatedWarning(extensionPlaywriterVersion: string |
   }
   if (compareVersions(extensionPlaywriterVersion, VERSION) > 0) {
     return `Playwriter ${VERSION} is outdated (extension requires ${extensionPlaywriterVersion}). Run \`npm install -g playwriter@latest\` or update the playwriter package in your project.`
+  }
+  if (compareVersions(extensionPlaywriterVersion, VERSION) < 0) {
+    return `Playwriter extension ${extensionPlaywriterVersion} is older than CLI/MCP ${VERSION}. Reload or update the Playwriter extension in that Chrome profile; stale profile extensions can fail to attach.`
   }
   return null
 }
@@ -219,6 +245,10 @@ export interface EnsureRelayServerOptions {
   restartOnVersionMismatch?: boolean
   /** Pass additional environment variables to the relay server process */
   env?: Record<string, string>
+  /** How long to wait for a newly spawned relay to answer /version. */
+  startTimeoutMs?: number
+  /** How long to wait for an occupied port to become a healthy relay before replacing it. */
+  occupiedPortGraceMs?: number
 }
 
 // Module-level dedup: if ensureRelayServer is called concurrently within the
@@ -241,7 +271,13 @@ export async function ensureRelayServer(options: EnsureRelayServerOptions = {}):
 }
 
 async function ensureRelayServerImpl(options: EnsureRelayServerOptions = {}): Promise<true | undefined> {
-  const { logger, restartOnVersionMismatch = true, env: additionalEnv } = options
+  const {
+    logger,
+    restartOnVersionMismatch = true,
+    env: additionalEnv,
+    startTimeoutMs = Number(process.env.PLAYWRITER_RELAY_START_TIMEOUT_MS) || 15000,
+    occupiedPortGraceMs = Number(process.env.PLAYWRITER_RELAY_OCCUPIED_PORT_GRACE_MS) || 10000,
+  } = options
   const serverVersion = await getRelayServerVersion(RELAY_PORT)
 
   if (serverVersion === VERSION) {
@@ -269,8 +305,10 @@ async function ensureRelayServerImpl(options: EnsureRelayServerOptions = {}): Pr
     if (listeningPids.length > 0) {
       // Something is on the port but /version didn't respond. It might be a
       // relay that's still starting (race with another CLI/MCP instance).
-      // Poll /version briefly before deciding to kill it (issue #75).
-      const foundVersion = await waitForRelayVersion({ port: RELAY_PORT })
+      // Poll /version for long enough to cover tsx/source startup before
+      // deciding to kill it. This keeps many parallel agents from repeatedly
+      // killing each other's half-started relay process.
+      const foundVersion = await waitForRelayVersion({ port: RELAY_PORT, timeoutMs: occupiedPortGraceMs })
       if (foundVersion) {
         // A relay came up while we waited; use it
         if (foundVersion === VERSION || compareVersions(foundVersion, VERSION) > 0) {
@@ -310,7 +348,6 @@ async function ensureRelayServerImpl(options: EnsureRelayServerOptions = {}): Pr
 
   serverProcess.unref()
 
-  const startTimeoutMs = 5000
   const startTime = Date.now()
 
   while (Date.now() - startTime < startTimeoutMs) {

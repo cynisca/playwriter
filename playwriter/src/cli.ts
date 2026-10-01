@@ -259,10 +259,16 @@ async function executeCode(options: {
   const executeUrl = `${serverUrl}/cli/execute`
 
   try {
+    // Optional profile pin (e.g. "profile:<id>") to disambiguate when multiple
+    // Chrome profiles are connected at once — see PLAYWRITER_EXTENSION_ID.
+    // Callers like pwl set this env var; there's no CLI flag for it since the
+    // only consumer today is pwl itself, spawning this process with it set.
+    const extensionId = process.env.PLAYWRITER_EXTENSION_ID || undefined
+
     const response = await fetch(executeUrl, {
       method: 'POST',
       headers: buildAuthHeaders({ token, json: true }),
-      body: JSON.stringify({ sessionId, code, timeout, cwd }),
+      body: JSON.stringify({ sessionId, code, timeout, cwd, extensionId }),
     })
 
     if (!response.ok) {
@@ -341,6 +347,7 @@ interface BrowserOption {
   type: 'extension' | 'direct'
   browser: string
   profile: string
+  playwriterVersion?: string | null
   /** For extension entries */
   extensionId?: string | null
   /** For direct CDP entries */
@@ -447,6 +454,7 @@ cli
       extensions = await waitForConnectedExtensions({
         timeoutMs: 12000,
         pollIntervalMs: 250,
+        settleMs: 1000,
         logger: console,
       })
 
@@ -455,6 +463,7 @@ cli
         extensions = await waitForConnectedExtensions({
           timeoutMs: 10000,
           pollIntervalMs: 250,
+          settleMs: 1000,
           logger: console,
         })
       }
@@ -520,6 +529,7 @@ cli
           type: 'extension' as const,
           browser: ext.browser || 'Chrome',
           profile: ext.profile?.email || '(not signed in)',
+          playwriterVersion: ext.playwriterVersion,
           extensionId: ext.extensionId === 'default' ? null : ext.stableKey || ext.extensionId,
         }
       }),
@@ -631,14 +641,26 @@ function printBrowserTable(options: BrowserOption[]): void {
   const typeLabels = options.map((opt) => {
     return opt.type === 'direct' ? '--direct' : opt.type
   })
+  const versionLabels = options.map((opt) => {
+    return opt.type === 'extension' ? opt.playwriterVersion || '(unknown)' : '-'
+  })
   const keyWidth = Math.max(3, ...options.map((opt) => opt.key.length))
   const typeWidth = Math.max(4, ...typeLabels.map((t) => t.length))
   const browserWidth = Math.max(7, ...options.map((opt) => opt.browser.length))
+  const versionWidth = Math.max(7, ...versionLabels.map((version) => version.length))
 
   console.log(
-    'KEY'.padEnd(keyWidth) + '  ' + 'TYPE'.padEnd(typeWidth) + '  ' + 'BROWSER'.padEnd(browserWidth) + '  ' + 'PROFILE',
+    'KEY'.padEnd(keyWidth) +
+      '  ' +
+      'TYPE'.padEnd(typeWidth) +
+      '  ' +
+      'BROWSER'.padEnd(browserWidth) +
+      '  ' +
+      'VERSION'.padEnd(versionWidth) +
+      '  ' +
+      'PROFILE',
   )
-  console.log('-'.repeat(keyWidth + typeWidth + browserWidth + 20))
+  console.log('-'.repeat(keyWidth + typeWidth + browserWidth + versionWidth + 22))
   for (let i = 0; i < options.length; i++) {
     const opt = options[i]
     console.log(
@@ -647,6 +669,8 @@ function printBrowserTable(options: BrowserOption[]): void {
         typeLabels[i].padEnd(typeWidth) +
         '  ' +
         opt.browser.padEnd(browserWidth) +
+        '  ' +
+        versionLabels[i].padEnd(versionWidth) +
         '  ' +
         opt.profile,
     )
@@ -996,7 +1020,7 @@ cli
 
     const [extensions, directInstances] = await Promise.all([
       isLocal
-        ? waitForConnectedExtensions({ timeoutMs: 2000, pollIntervalMs: 200, logger: console })
+        ? waitForConnectedExtensions({ timeoutMs: 2000, pollIntervalMs: 200, settleMs: 1000, logger: console })
         : fetchExtensionsStatus({ host: options.host, token: options.token }),
       isLocal ? discoverChromeInstances() : Promise.resolve([] as DiscoveredInstance[]),
     ])
@@ -1008,6 +1032,7 @@ cli
           type: 'extension' as const,
           browser: ext.browser || 'Chrome',
           profile: ext.profile?.email || '(not signed in)',
+          playwriterVersion: ext.playwriterVersion,
           extensionId: ext.extensionId === 'default' ? null : ext.stableKey || ext.extensionId,
         }
       }),
@@ -1023,6 +1048,15 @@ cli
 
     printBrowserTable(allOptions)
     console.log('')
+    for (const ext of extensions) {
+      const warning = getExtensionOutdatedWarning(ext.playwriterVersion)
+      if (warning) {
+        console.log(pc.yellow(warning))
+      }
+    }
+    if (extensions.length > 0) {
+      console.log('')
+    }
 
     const hasDirectInstances = allOptions.some((opt) => {
       return opt.type === 'direct'
@@ -1049,5 +1083,8 @@ cli.command('skill', 'Print the full playwriter usage instructions').action(() =
 cli.help()
 cli.completions()
 cli.version(VERSION)
+cli.on('command:*', () => {
+  console.error('Run `playwriter --help` to see available commands.')
+})
 
 await cli.parse()

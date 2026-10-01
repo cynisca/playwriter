@@ -69,6 +69,28 @@ export type RelayServer = {
   off<K extends keyof RelayServerEvents>(event: K, listener: RelayServerEvents[K]): void
 }
 
+export function buildStableExtensionKey(info: relayState.ExtensionInfo, connectionId: string): string {
+  // installId is persisted in chrome.storage.local, which is isolated per
+  // extension installation and therefore per Chrome profile. Account IDs and
+  // emails are display metadata, not connection identities: the same signed-in
+  // account can legitimately be used by multiple profiles.
+  if (info.installId) {
+    return `install:${info.browser || 'unknown'}:${info.installId}`
+  }
+  // Older extensions did not send installId. Keep their historical identity
+  // fallbacks so relay upgrades remain backwards compatible.
+  if (info.id) {
+    return `profile:${info.id}`
+  }
+  if (info.email) {
+    return `email:${info.email}`
+  }
+  if (info.browser) {
+    return `browser:${info.browser}`
+  }
+  return `connection:${connectionId}`
+}
+
 export async function startPlayWriterCDPRelayServer({
   port = 19988,
   host = '127.0.0.1',
@@ -154,22 +176,6 @@ export async function startPlayWriterCDPRelayServer({
     }
 
     return null
-  }
-
-  const buildStableExtensionKey = (info: relayState.ExtensionInfo, connectionId: string): string => {
-    if (info.id) {
-      return `profile:${info.id}`
-    }
-    if (info.email) {
-      return `email:${info.email}`
-    }
-    if (info.installId) {
-      return `install:${info.browser || 'unknown'}:${info.installId}`
-    }
-    if (info.browser) {
-      return `browser:${info.browser}`
-    }
-    return `connection:${connectionId}`
   }
 
   const normalizeSessionId = (value: string | number | null | undefined): string | null => {
@@ -521,17 +527,15 @@ export async function startPlayWriterCDPRelayServer({
     return recordingRelays.get(connId) || null
   }
 
-  // Auto-create an initial blank tab when no targets exist. Set
-  // PLAYWRITER_AUTO_ENABLE=false to require manually enabled tabs instead.
+  // Raw CDP clients historically receive one blank page when the extension has
+  // no attached targets. Executor clients opt out in their WebSocket URL because
+  // they create a session-owned tab themselves.
   async function maybeAutoCreateInitialTab(extensionId: string): Promise<void> {
     if (!shouldAutoEnablePlaywriter()) {
       return
     }
     const conn = getExtensionConnection(extensionId)
-    if (!conn) {
-      return
-    }
-    if (conn.connectedTargets.size > 0) {
+    if (!conn || conn.connectedTargets.size > 0) {
       return
     }
 
@@ -543,20 +547,19 @@ export async function startPlayWriterCDPRelayServer({
         sessionId: string
         targetInfo: Protocol.Target.TargetInfo
       }
-      if (result.success && result.sessionId && result.targetInfo) {
-        store.setState((s) =>
-          relayState.addTarget(s, {
-            extensionId,
-            sessionId: result.sessionId,
-            targetId: result.targetInfo.targetId,
-            targetInfo: result.targetInfo,
-          }),
-        )
-        const updatedTargets = store.getState().extensions.get(extensionId)?.connectedTargets.size || 0
-        logger?.log(
-          pc.blue(`Auto-created tab, now have ${updatedTargets} targets, url: ${result.targetInfo.url}`),
-        )
+      if (!result.success || !result.sessionId || !result.targetInfo) {
+        return
       }
+      store.setState((s) => {
+        return relayState.addTarget(s, {
+          extensionId,
+          sessionId: result.sessionId,
+          targetId: result.targetInfo.targetId,
+          targetInfo: result.targetInfo,
+        })
+      })
+      const updatedTargets = store.getState().extensions.get(extensionId)?.connectedTargets.size || 0
+      logger?.log(pc.blue(`Auto-created tab, now have ${updatedTargets} targets, url: ${result.targetInfo.url}`))
     } catch (e) {
       logger?.error('Failed to auto-create initial tab:', e)
     }
@@ -691,15 +694,9 @@ export async function startPlayWriterCDPRelayServer({
         return {}
       }
 
-      // Target.setAutoAttach is a CDP command Playwright sends on first connection.
-      // We use it as the hook to auto-create an initial tab. If Playwright changes
-      // its initialization sequence in the future, this could be moved to a different command.
       case 'Target.setAutoAttach': {
         if (sessionId) {
           break
-        }
-        if (conn) {
-          await maybeAutoCreateInitialTab(conn.id)
         }
         // Forward auto-attach so Chrome emits iframe Target.attachedToTarget events.
         // Playwright relies on these (with parentFrameId) when reconnecting over CDP.
@@ -1109,6 +1106,7 @@ export async function startPlayWriterCDPRelayServer({
       const clientId = c.req.param('clientId') || 'default'
       const url = new URL(c.req.url, 'http://localhost')
       const requestedExtensionId = url.searchParams.get('extensionId')
+      const autoCreateInitialTab = url.searchParams.get('autoCreateInitialTab') !== 'false'
       // When extensionId is explicit, resolve directly. Otherwise use fallback which
       // handles single-extension and uniquely-active-extension cases (#52).
       const resolvedExtension = requestedExtensionId
@@ -1194,6 +1192,9 @@ export async function startPlayWriterCDPRelayServer({
           }
 
           try {
+            if (method === 'Target.setAutoAttach' && !sessionId && autoCreateInitialTab) {
+              await maybeAutoCreateInitialTab(extensionConn.id)
+            }
             const result = await routeCdpCommand({
               extensionId: extensionConn.id,
               method,
@@ -1931,7 +1932,14 @@ export async function startPlayWriterCDPRelayServer({
 
   app.post('/cli/execute', async (c) => {
     try {
-      const body = (await c.req.json()) as { sessionId: string | number; code: string; timeout?: number; cwd?: string }
+      const body = (await c.req.json()) as {
+        sessionId: string | number
+        code: string
+        timeout?: number
+        cwd?: string
+        /** Explicit profile/extension pin (e.g. "profile:<id>") — disambiguates when multiple Chrome profiles are connected at once. */
+        extensionId?: string | null
+      }
       const sessionId = normalizeSessionId(body.sessionId)
       const { code, timeout = 10000 } = body
 
@@ -1948,17 +1956,25 @@ export async function startPlayWriterCDPRelayServer({
         // (via own-tab mode) its own dedicated tab. Wait briefly for the
         // extension in case it's mid-reconnect (e.g. just after a relay
         // restart) rather than failing on the first miss.
-        let conn = getExtensionConnection(null, { allowFallback: true })
+        //
+        // When multiple Chrome profiles are connected simultaneously, the
+        // "exactly one active extension" fallback below is ambiguous and
+        // returns nothing. A caller that knows which profile it wants (pwl's
+        // PWL_PROFILE env var, threaded through as extensionId here) skips
+        // that ambiguity by resolving directly instead.
+        const resolveConn = () =>
+          body.extensionId ? getExtensionConnection(body.extensionId) : getExtensionConnection(null, { allowFallback: true })
+        let conn = resolveConn()
         const deadline = Date.now() + 3000
         while (!conn && Date.now() < deadline) {
           await new Promise((r) => setTimeout(r, 150))
-          conn = getExtensionConnection(null, { allowFallback: true })
+          conn = resolveConn()
         }
         if (!conn) {
-          return c.json(
-            { text: `No browser connected. Click the Playwriter extension icon, or specify a single connected extension.`, images: [], screenshots: [], isError: true },
-            404,
-          )
+          const message = body.extensionId
+            ? `No connected extension matches extensionId "${body.extensionId}". Run \`playwriter browser list\` for the exact profile key.`
+            : `No browser connected, or multiple browser profiles are connected. Run \`playwriter browser list\` and retry with \`--browser <key>\` or PLAYWRITER_EXTENSION_ID.`
+          return c.json({ text: message, images: [], screenshots: [], isError: true }, 404)
         }
         executor = manager.getExecutor({
           sessionId,

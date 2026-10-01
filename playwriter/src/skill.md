@@ -1,4 +1,43 @@
-## CLI Usage
+## Instant Agent Start
+
+Use `pwl` for browser automation in Codex/Claude. It drives the user's real
+Chrome through this local Playwriter fork, keeps each coding agent in its own
+tab, shares existing logins/extensions, and prints compact snapshots.
+
+```bash
+pwl --help                                # quick command reference
+pwl profile list                         # list connected Chrome profiles
+pwl profile use <key>                    # save the default profile once
+pwl --profile <key> goto https://example.com
+pwl actions --find="Email"                # default observation for interaction
+pwl act <ref> fill "me@example.com"        # use a ref from the latest table
+pwl actions --find="Sign in"              # refresh after meaningful UI changes
+pwl act <ref> click
+pwl snapshot --find="account"              # only when surrounding context is needed
+pwl url
+pwl screenshot ./shot.png
+```
+
+**Default interaction policy:** use `pwl actions` immediately before every
+click or fill, then use `pwl act` with a ref from that latest table. Refresh the
+table after navigation or any meaningful UI update. Do not use name-based
+`pwl click` / `pwl fill`, guessed selectors, or raw Playwright for routine
+interaction. Those are compatibility escape hatches only when the indexed
+table cannot express the required operation. Use `snapshot` for hierarchy,
+surrounding text, or non-interactive content—not as the normal way to locate
+click and fill targets.
+
+Most agents should omit `-s`: `pwl` derives the session from
+`CLAUDE_CODE_SESSION_ID`, and the relay lazily creates a dedicated tab for that
+session. Use `pwl profile use <key>` once to save the preferred Chrome profile;
+after that, agents can omit `--profile`. Use `--profile <key>` or
+`PWL_PROFILE=<key>` only to override the saved default.
+
+In Codex's restricted sandbox, local relay access may require rerunning the
+same `pwl` command with escalation and requesting a persistent prefix rule for
+`["pwl"]`.
+
+## Raw Playwriter CLI Usage
 
 If `playwriter` command is not found, install globally or use npx/bunx:
 
@@ -18,6 +57,12 @@ Each session runs in an **isolated sandbox** with its own `state` object. Use se
 - Keep state separate between different tasks or agents
 - Persist data (pages, variables) across multiple execute calls
 - Avoid interference when multiple agents use playwriter simultaneously
+
+In the consolidated `~/playwriter-fork/pwl` package, prefer the `pwl` wrapper
+over raw `playwriter`: it derives the session from `CLAUDE_CODE_SESSION_ID`, so
+coding agents normally omit `-s` and each agent automatically gets its own tab.
+Use raw `playwriter` only for relay/session management or when you explicitly
+need the unwrapped CLI.
 
 Get a new session ID to use in commands:
 
@@ -43,6 +88,46 @@ Reset a session if the browser connection is stale or broken:
 ```bash
 playwriter session reset <sessionId>
 ```
+
+### Multiple Chrome profiles
+
+Extension mode supports more than one connected Chrome profile. List available
+profiles and copy a stable key:
+
+```bash
+playwriter browser list
+```
+
+Create a session in a specific profile:
+
+```bash
+playwriter session new --browser <key>
+```
+
+Or pin raw execute calls with:
+
+```bash
+PLAYWRITER_EXTENSION_ID=<key> playwriter -s <sessionId> -e 'await page.goto("https://example.com")'
+```
+
+For `pwl`, use the shorter form:
+
+```bash
+pwl profile list
+pwl --profile <key> goto https://example.com
+```
+
+The key is stable per extension install, not per signed-in account, so two
+Chrome profiles using the same Google account still remain distinct. If exactly
+one profile is connected, no key is needed. If multiple profiles are connected
+and no key is supplied, the relay asks you to choose one instead of guessing.
+
+Same-profile parallel agents can each create their own dedicated tab. When
+switching to a different Chrome profile that has no active Playwriter tab,
+Chrome may reject the first attach if another profile still has active
+Playwriter sessions. `pwl` reports the blocking session IDs; close only sessions
+you own with `pwl session close <id>`, or ask before closing another agent's
+session.
 
 ### Direct CDP connection (--direct)
 
@@ -437,6 +522,44 @@ When something doesn't respond to a click, do NOT start inspecting CDP event lis
 
 ## accessibility snapshots
 
+### Indexed action tables
+
+This is the default observe-then-act flow. Ask `pwl` for the page's current
+interactive elements immediately before each interaction and use the returned
+ref:
+
+```bash
+pwl actions --find="Email"
+# 7ce21a40:e3  fill|click  textbox "Email"
+pwl act 7ce21a40:e3 fill "me@example.com"
+
+pwl actions --find="Continue"
+# b816728f:e7  click  button "Continue"
+pwl act b816728f:e7 click
+```
+
+Each `pwl actions` call creates a new generation and invalidates that page's
+previous refs. `pwl act` also rejects a ref if the URL changed, the element's
+accessible role/name changed, or its locator is no longer unique. Get a fresh
+table after navigation or a meaningful UI update. This keeps the short indexed
+action path fail-closed instead of allowing a stale ref to target a different
+element.
+
+The same operations are available inside raw Playwriter execution:
+
+```js
+const table = await getActionSnapshot({ page })
+await actOnRef({ page, ref: table.actions[0].ref, operation: { kind: 'click' } })
+await actOnRef({
+  page,
+  ref: table.actions[1].ref,
+  operation: { kind: 'fill', value: 'me@example.com' },
+})
+```
+
+Use `snapshot()` only when the action table lacks enough surrounding text or
+hierarchy to choose safely, or when you need non-interactive page content.
+
 ```js
 await snapshot({ page: state.page, search?, showDiffSinceLastCall? })
 ```
@@ -537,17 +660,23 @@ await state.page.locator('li').nth(3).click() // 4th item (0-indexed)
 
 ## working with pages
 
-**Pages are shared, state is not.** `context.pages()` returns all browser tabs with playwriter enabled — shared across all sessions. Multiple agents see the same tabs. If another agent navigates or closes a page you're using, you'll be affected. To avoid interference, **get your own page**.
+By default, each session owns one dedicated tab. Sessions in the same Chrome
+profile share cookies and logins, but they do not share navigation state, so
+parallel agents can work without clobbering each other's tabs. The default
+`page` variable is already the page owned by your session.
+
+`context.pages()` still returns every Playwriter-attached tab in the selected
+profile. Use it only when the user explicitly asks you to control an existing
+tab. `PLAYWRITER_ATTACH_ACTIVE=true` opts out of own-tab mode and restores the
+legacy behavior of using the first existing tab.
 
 **Get or create your page (first call):**
 
-On your very first execute call, reuse an existing empty tab or create a new one, and navigate it **in the same execute call**. Store it in `state` and use `state.page` for all subsequent operations instead of the default `page` variable:
+On your very first execute call, navigate the default `page` or store it in
+`state.page` for convenience:
 
 ```js
-// Reuse an empty about:blank tab if available, otherwise create a new one.
-// IMPORTANT: always navigate immediately in the same call to avoid another
-// agent grabbing the same about:blank tab between execute calls.
-state.page = context.pages().find((p) => p.url() === 'about:blank') ?? (await context.newPage())
+state.page = page
 await state.page.goto('https://example.com')
 // Use state.page for ALL subsequent operations
 ```

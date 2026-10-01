@@ -505,7 +505,8 @@ describe('Extension Connection Tests', () => {
 
     await new Promise((resolve) => setTimeout(resolve, 100))
 
-    // 3. Verify MCP cannot execute code anymore (no pages available)
+    // 3. The session-owned tab remains the MCP default even when the human
+    // disconnects every manually enabled tab.
     const afterDisconnect = await client.callTool({
       name: 'execute',
       arguments: {
@@ -519,8 +520,8 @@ describe('Extension Connection Tests', () => {
 
     const afterDisconnectOutput = (afterDisconnect as any).content[0].text
     console.log('After disconnect:', afterDisconnectOutput)
-    expect((afterDisconnect as any).isError).toBe(true)
-    expect(afterDisconnectOutput).toContain('No Playwright pages are available')
+    expect((afterDisconnect as any).isError).toBeFalsy()
+    expect(afterDisconnectOutput).toContain('pagesCount: 1')
 
     // 4. Re-enable extension on the same page
     console.log('Re-enabling extension...')

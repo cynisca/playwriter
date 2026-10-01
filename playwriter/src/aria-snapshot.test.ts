@@ -5,6 +5,7 @@ import { Page } from '@xmorse/playwright-core'
 import fs from 'node:fs'
 import path from 'node:path'
 import { getAriaSnapshot } from './aria-snapshot.js'
+import { createIndexedActionController } from './indexed-actions.js'
 import { getCdpUrl } from './utils.js'
 import { getCDPSessionForPage } from './cdp-session.js'
 import { setupTestContext, cleanupTestContext, getExtensionServiceWorker, type TestContext } from './test-utils.js'
@@ -97,6 +98,40 @@ describe('aria-snapshot', () => {
     { name: 'github', url: 'https://github.com' },
     { name: 'prosemirror', url: 'https://prosemirror.net/' },
   ]
+
+  it('executes indexed actions and rejects a changed accessible target', async () => {
+    await page.setContent('<label>Email <input aria-label="Email"></label><button>Save</button>')
+    await page.locator('button').evaluate((button) => {
+      button.addEventListener('click', () => {
+        button.textContent = 'Saved'
+      })
+    })
+
+    const controller = createIndexedActionController()
+    const staleSnapshot = await controller.observe({ page })
+    const actionSnapshot = await controller.observe({ page })
+    expect(actionSnapshot.generation).not.toBe(staleSnapshot.generation)
+    const staleRef = staleSnapshot.actions[0]?.ref
+    if (!staleRef) {
+      throw new Error('Expected an indexed action in the first generation')
+    }
+    await expect(controller.act({ page, ref: staleRef, operation: { kind: 'click' } })).rejects.toThrow('is stale')
+    const email = actionSnapshot.actions.find((action) => action.name === 'Email')
+    const save = actionSnapshot.actions.find((action) => action.name === 'Save')
+    expect(email?.operations).toEqual(['fill', 'click'])
+    expect(save?.operations).toEqual(['click'])
+    if (!email || !save) {
+      throw new Error('Expected email and save indexed actions')
+    }
+
+    await controller.act({ page, ref: email.ref, operation: { kind: 'fill', value: 'user@example.com' } })
+    await controller.act({ page, ref: save.ref, operation: { kind: 'click' } })
+    expect(await page.locator('input').inputValue()).toBe('user@example.com')
+    expect(await page.locator('button').textContent()).toBe('Saved')
+    await expect(controller.act({ page, ref: save.ref, operation: { kind: 'click' } })).rejects.toThrow(
+      'observed element changed',
+    )
+  })
 
   for (const site of sites) {
     it(`${site.name} - snapshot`, async () => {

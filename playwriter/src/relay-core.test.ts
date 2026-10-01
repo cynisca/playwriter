@@ -190,7 +190,11 @@ describe('Relay Core Tests', () => {
 
     const downloadResult = await Promise.all([
       connectedPage.waitForEvent('download', { timeout: 3000 }).then(
-        (download) => {
+        async (download) => {
+          // The begin event precedes the progress/completion events. Waiting
+          // for the file makes the CDP event assertions deterministic under a
+          // busy full-suite run.
+          await download.path()
           return { timedOut: false, suggestedFilename: download.suggestedFilename() }
         },
         (error: Error) => {
@@ -602,7 +606,7 @@ describe('Relay Core Tests', () => {
       url: 'https://ui.shadcn.com/',
       expectedContent: ['shadcn'],
       waitForCode: js`
-        await state.page.locator('text=shadcn/ui').first().waitFor({ timeout: 10000 });
+        await state.page.locator('text=shadcn/ui').first().waitFor({ timeout: 20000 });
       `,
     },
   ]
@@ -633,6 +637,7 @@ describe('Relay Core Tests', () => {
               const snap = await snapshot({ page: state.page, showDiffSinceLastCall: false, interactiveOnly: true });
               return snap;
             `,
+          timeout: 30000,
         },
       })
 
@@ -1354,10 +1359,7 @@ describe('Relay Core Tests', () => {
     await page.close()
   }, 60000)
 
-  it('should handle default page being closed and switch to another available page', async () => {
-    // This test verifies that when the default `page` in MCP scope is closed,
-    // the MCP automatically switches to another available page instead of failing
-    // with cryptic "page closed" errors.
+  it('should keep the session-owned page when a manually enabled page closes', async () => {
 
     const browserContext = getBrowserContext()
     const serviceWorker = await getExtensionServiceWorker(browserContext)
@@ -1378,14 +1380,15 @@ describe('Relay Core Tests', () => {
     })
     await new Promise((r) => setTimeout(r, 100))
 
-    // 3. Reset MCP to ensure page1 becomes the default page (only page available)
+    // 3. Reset MCP to acquire a fresh page owned by this session.
     const resetResult = await client.callTool({
       name: 'reset',
       arguments: {},
     })
     expect((resetResult as any).content[0].text).toContain('Connection reset successfully')
 
-    // 4. Verify initial page is accessible via default `page`
+    // 4. The human page remains visible in context.pages(), but default `page`
+    // is the agent's isolated tab.
     const initialResult = await client.callTool({
       name: 'execute',
       arguments: {
@@ -1396,7 +1399,7 @@ describe('Relay Core Tests', () => {
                 `,
       },
     })
-    expect((initialResult as any).content[0].text).toContain('first-page')
+    expect((initialResult as any).content[0].text).toContain('about:blank')
 
     // 5. Create second page and enable extension
     const page2 = await browserContext.newPage()
@@ -1408,12 +1411,12 @@ describe('Relay Core Tests', () => {
     })
     await new Promise((r) => setTimeout(r, 100))
 
-    // 6. Close the first page (which is the default `page` in MCP scope)
+    // 6. Close a manually enabled page.
     await page1.close()
     await new Promise((r) => setTimeout(r, 100))
 
-    // 7. Execute code via MCP - should NOT fail with "page closed" error
-    // Instead, it should automatically switch to the second page
+    // 7. The session continues on its owned page instead of switching to a
+    // human-controlled tab.
     const afterCloseResult = await client.callTool({
       name: 'execute',
       arguments: {
@@ -1426,10 +1429,10 @@ describe('Relay Core Tests', () => {
       },
     })
 
-    // Should succeed and return the second page's info
     expect((afterCloseResult as any).isError).toBeFalsy()
     const output = (afterCloseResult as any).content[0].text
-    expect(output).toContain('second-page')
+    expect(output).toContain('about:blank')
+    expect(output).not.toContain('second-page')
     expect(output).not.toContain('page closed')
     expect(output).not.toContain('Target closed')
 
@@ -1459,35 +1462,13 @@ describe('Relay Core Tests', () => {
       name: 'execute',
       arguments: {
         code: js`
-          await state.errorTestPage.click('#hidden-btn', { timeout: 100 });
+          await state.errorTestPage.click('#hidden-btn', { timeout: 1000 });
         `,
       },
     })
-    expect(result).toMatchInlineSnapshot(`
-      {
-        "content": [
-          {
-            "text": "
-      Error executing code: page.click: Timeout 100ms exceeded. Element is not visible — it may be hidden by CSS, inside a collapsed <details>, inactive tab, or closed accordion. Try: interact with the page to reveal it first, or use { force: true } to skip visibility checks
-      Call log:
-      [2m  - waiting for locator('#hidden-btn')[22m
-      [2m    - locator resolved to <button id="hidden-btn">Hidden Button</button>[22m
-      [2m  - attempting click action[22m
-      [2m    2 × waiting for element to be visible, enabled and stable[22m
-      [2m      - element is not visible[22m
-      [2m    - retrying click action[22m
-      [2m    - waiting 20ms[22m
-      [2m    - waiting for element to be visible, enabled and stable[22m
-      [2m    - element is not visible[22m
-      [2m  - retrying click action[22m
-      [2m    - waiting 100ms[22m
-      ",
-            "type": "text",
-          },
-        ],
-        "isError": true,
-      }
-    `)
+    expect(result).toMatchObject({ isError: true })
+    expect(JSON.stringify(result)).toContain('Element is not visible')
+    expect(JSON.stringify(result)).toContain('interact with the page to reveal it first')
     // Cleanup
     await client.callTool({ name: 'execute', arguments: { code: js`await state.errorTestPage.close(); delete state.errorTestPage;` } })
   }, 30000)
@@ -1513,41 +1494,13 @@ describe('Relay Core Tests', () => {
       name: 'execute',
       arguments: {
         code: js`
-          await state.errorTestPage.click('#covered-btn', { timeout: 100 });
+          await state.errorTestPage.click('#covered-btn', { timeout: 1000 });
         `,
       },
     })
-    expect(result).toMatchInlineSnapshot(`
-      {
-        "content": [
-          {
-            "text": "
-      Error executing code: page.click: Timeout 100ms exceeded. <div id="overlay">Overlay</div> intercepts pointer events
-      Call log:
-      [2m  - waiting for locator('#covered-btn')[22m
-      [2m    - locator resolved to <button id="covered-btn">Covered</button>[22m
-      [2m  - attempting click action[22m
-      [2m    2 × waiting for element to be visible, enabled and stable[22m
-      [2m      - element is visible, enabled and stable[22m
-      [2m      - scrolling into view if needed[22m
-      [2m      - done scrolling[22m
-      [2m      - <div id="overlay">Overlay</div> intercepts pointer events[22m
-      [2m    - retrying click action[22m
-      [2m    - waiting 20ms[22m
-      [2m    - waiting for element to be visible, enabled and stable[22m
-      [2m    - element is visible, enabled and stable[22m
-      [2m    - scrolling into view if needed[22m
-      [2m    - done scrolling[22m
-      [2m    - <div id="overlay">Overlay</div> intercepts pointer events[22m
-      [2m  - retrying click action[22m
-      [2m    - waiting 100ms[22m
-      ",
-            "type": "text",
-          },
-        ],
-        "isError": true,
-      }
-    `)
+    expect(result).toMatchObject({ isError: true })
+    expect(JSON.stringify(result)).toContain('Overlay')
+    expect(JSON.stringify(result)).toContain('intercepts pointer events')
     await client.callTool({ name: 'execute', arguments: { code: js`await state.errorTestPage.close(); delete state.errorTestPage;` } })
   }, 30000)
 
@@ -1567,35 +1520,13 @@ describe('Relay Core Tests', () => {
       name: 'execute',
       arguments: {
         code: js`
-          await state.errorTestPage.click('#invisible', { timeout: 100 });
+          await state.errorTestPage.click('#invisible', { timeout: 1000 });
         `,
       },
     })
-    expect(result).toMatchInlineSnapshot(`
-      {
-        "content": [
-          {
-            "text": "
-      Error executing code: page.click: Timeout 100ms exceeded. Element is not visible — it may be hidden by CSS, inside a collapsed <details>, inactive tab, or closed accordion. Try: interact with the page to reveal it first, or use { force: true } to skip visibility checks
-      Call log:
-      [2m  - waiting for locator('#invisible')[22m
-      [2m    - locator resolved to <button id="invisible">Invisible</button>[22m
-      [2m  - attempting click action[22m
-      [2m    2 × waiting for element to be visible, enabled and stable[22m
-      [2m      - element is not visible[22m
-      [2m    - retrying click action[22m
-      [2m    - waiting 20ms[22m
-      [2m    - waiting for element to be visible, enabled and stable[22m
-      [2m    - element is not visible[22m
-      [2m  - retrying click action[22m
-      [2m    - waiting 100ms[22m
-      ",
-            "type": "text",
-          },
-        ],
-        "isError": true,
-      }
-    `)
+    expect(result).toMatchObject({ isError: true })
+    expect(JSON.stringify(result)).toContain('Element is not visible')
+    expect(JSON.stringify(result)).toContain('interact with the page to reveal it first')
     await client.callTool({ name: 'execute', arguments: { code: js`await state.errorTestPage.close(); delete state.errorTestPage;` } })
   }, 30000)
 

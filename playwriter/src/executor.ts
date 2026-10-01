@@ -33,6 +33,7 @@ import {
 import { createGhostBrowserChrome, type GhostBrowserCommandResult } from './ghost-browser.js'
 export type { SnapshotFormat }
 import { getCleanHTML, type GetCleanHTMLOptions } from './clean-html.js'
+import { createIndexedActionController, type IndexedActionOperation } from './indexed-actions.js'
 import { getPageMarkdown, type GetPageMarkdownOptions } from './page-markdown.js'
 import { createRecordingApi } from './screen-recording.js'
 import { createDemoVideo } from './ffmpeg.js'
@@ -306,6 +307,7 @@ export class PlaywrightExecutor {
   private pageLogCursor: Map<Page, number> = new Map()
   private lastSnapshots: WeakMap<Page, Map<string, string>> = new WeakMap()
   private lastRefToLocator: WeakMap<Page, Map<string, string>> = new WeakMap()
+  private indexedActions = createIndexedActionController()
   private warningEvents: WarningEvent[] = []
   private nextWarningEventId = 0
   private lastDeliveredWarningEventId = 0
@@ -698,6 +700,26 @@ export class PlaywrightExecutor {
     }
   }
 
+  private async waitForExtensionStatus(
+    options: {
+      timeoutMs?: number
+      pollIntervalMs?: number
+    } = {},
+  ): Promise<{
+    connected: boolean
+    activeTargets: number
+    playwriterVersion: string | null
+  }> {
+    const { timeoutMs = 5000, pollIntervalMs = 250 } = options
+    const deadline = Date.now() + timeoutMs
+    let status = await this.checkExtensionStatus()
+    while (!status.connected && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, pollIntervalMs))
+      status = await this.checkExtensionStatus()
+    }
+    return status
+  }
+
   private isDirectCdpMode(): boolean {
     return !!this.cdpConfig.directCdpUrl
   }
@@ -741,13 +763,15 @@ export class PlaywrightExecutor {
     }
 
     // Extension mode: check status first for better error messages
-    const extensionStatus = await this.checkExtensionStatus()
+    const extensionStatus = await this.waitForExtensionStatus()
     if (!extensionStatus.connected) {
       throw new Error(EXTENSION_NOT_CONNECTED_ERROR)
     }
     this.warnIfExtensionOutdated(extensionStatus.playwriterVersion)
 
-    const cdpUrl = getCdpUrl(this.cdpConfig)
+    // The executor creates and owns its tab explicitly. Suppress the relay's
+    // legacy zero-tab bootstrap so an unowned about:blank tab is not leaked.
+    const cdpUrl = getCdpUrl({ ...this.cdpConfig, autoCreateInitialTab: false })
     const browser = await chromium.connectOverCDP(cdpUrl)
 
     browser.on('disconnected', () => {
@@ -1066,6 +1090,18 @@ export class PlaywrightExecutor {
         return map.get(options.ref) ?? null
       }
 
+      const getActionSnapshot = async (options?: { page?: Page }) => {
+        return await this.indexedActions.observe({ page: options?.page || page })
+      }
+
+      const actOnRef = async (options: { ref: string; operation: IndexedActionOperation; page?: Page }) => {
+        return await this.indexedActions.act({
+          page: options.page || page,
+          ref: options.ref,
+          operation: options.operation,
+        })
+      }
+
       const getLocatorStringForElement = async (element: any) => {
         if (!element || typeof element.evaluate !== 'function') {
           throw new Error('getLocatorStringForElement: argument must be a Playwright Locator or ElementHandle')
@@ -1323,6 +1359,8 @@ export class PlaywrightExecutor {
         snapshot,
         accessibilitySnapshot: snapshot, // backward compat alias
         refToLocator,
+        getActionSnapshot,
+        actOnRef,
         getCleanHTML,
         getPageMarkdown,
         getLocatorStringForElement,

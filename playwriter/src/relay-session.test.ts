@@ -153,9 +153,10 @@ describe('CDP Session Tests', () => {
     const browserContext = getBrowserContext()
     const serviceWorker = await getExtensionServiceWorker(browserContext)
 
-    // Use setContent with external script URLs so Debugger.listScripts returns them
+    // Use a unique data URL so this test selects its own page even when other
+    // about:blank tabs from concurrent CDP sessions are visible.
     const page = await browserContext.newPage()
-    await page.setContent(`
+    const scriptTestHtml = `
       <html>
         <head>
           <script src="data:text/javascript,function hello() { return 1; }"></script>
@@ -163,7 +164,9 @@ describe('CDP Session Tests', () => {
         </head>
         <body><h1>Script test</h1></body>
       </html>
-    `)
+    `
+    const scriptTestUrl = `data:text/html,${encodeURIComponent(scriptTestHtml)}`
+    await page.goto(scriptTestUrl)
     await page.bringToFront()
 
     await serviceWorker.evaluate(async () => {
@@ -175,7 +178,7 @@ describe('CDP Session Tests', () => {
     const cdpPage = browser
       .contexts()[0]
       .pages()
-      .find((p) => p.url().startsWith('about:'))
+      .find((p) => p.url() === scriptTestUrl)
     expect(cdpPage).toBeDefined()
 
     const wsUrl = getCdpUrl({ port: TEST_PORT })
