@@ -1,0 +1,421 @@
+      - layouttable:
+          - layouttablerow:
+            - layouttablecell "Hacker Newsnew | past | comments | ask | show | jobs | submit login":
+              - layouttable:
+                  - layouttablerow:
+                    - layouttablecell:
+                      - role=link
+                    - layouttablecell "Hacker Newsnew | past | comments | ask | show | jobs | submit":
+                      - role=link[name="Hacker News"]
+                      - role=link[name="new"]
+                      - role=link[name="past"]
+                      - role=link[name="comments"]
+                      - role=link[name="ask"]
+                      - role=link[name="show"]
+                      - role=link[name="jobs"]
+                      - role=link[name="submit"]
+                    - layouttablecell:
+                      - role=link[name="login"]
+          - layouttablerow:
+            - layouttablecell:
+              - table:
+                  - row:
+                    - cell "1."
+                    - cell:
+                      - link [id="up_48025687"]
+                    - cell "IBM didn't want Microsoft to use the Tab key to move between dialog fields (devblogs.microsoft.com/oldnewthing)":
+                      - role=link[name="IBM didn't want Microsoft to use the Tab key to move between dialog fields"]
+                      - role=link[name="devblogs.microsoft.com/oldnewthing"]
+                  - row:
+                    - cell "137 points by SeenNotHeard 1 hour ago | hide | 62 comments":
+                      - role=link[name="SeenNotHeard"]
+                      - role=link[name="1 hour ago"] >> nth=0
+                      - role=link[name="hide"] >> nth=0
+                      - role=link[name="62 comments"]
+                  - row:
+                    - cell "2."
+                    - cell:
+                      - link [id="up_48023861"]
+                    - cell "Three Inverse Laws of AI (susam.net)":
+                      - role=link[name="Three Inverse Laws of AI"]
+                      - role=link[name="susam.net"]
+                  - row:
+                    - cell "229 points by blenderob 3 hours ago | hide | 141 comments":
+                      - role=link[name="blenderob"]
+                      - role=link[name="3 hours ago"] >> nth=0
+                      - role=link[name="hide"] >> nth=1
+                      - role=link[name="141 comments"]
+                  - row:
+                    - cell "3."
+                    - cell:
+                      - link [id="up_48024540"]
+                    - cell "Accelerating Gemma 4: faster inference with multi-token prediction drafters (blog.google)":
+                      - role=link[name="Accelerating Gemma 4: faster inference with multi-token prediction drafters"]
+                      - role=link[name="blog.google"]
+                  - row:
+                    - cell "160 points by amrrs 2 hours ago | hide | 56 comments":
+                      - role=link[name="amrrs"]
+                      - role=link[name="2 hours ago"] >> nth=0
+                      - role=link[name="hide"] >> nth=2
+                      - role=link[name="56 comments"]
+                  - row:
+                    - cell "4."
+                    - cell:
+                      - link [id="up_48026206"]
+                    - cell "Clarification on the Notepad++ Trademark Issue (notepad-plus-plus.org)":
+                      - role=link[name="Clarification on the Notepad++ Trademark Issue"]
+                      - role=link[name="notepad-plus-plus.org"]
+                  - row:
+                    - cell "38 points by minimaxir 32 minutes ago | hide | 3 comments":
+                      - role=link[name="minimaxir"]
+                      - role=link[name="32 minutes ago"]
+                      - role=link[name="hide"] >> nth=3
+                      - role=link[name="3 comments"] >> nth=0
+                  - row:
+                    - cell "5."
+                    - cell:
+                      - link [id="up_48024129"]
+                    - cell "EEVblog: The 555 Timer is 55 years old (youtube.com)":
+                      - role=link[name="EEVblog: The 555 Timer is 55 years old"]
+                      - role=link[name="youtube.com"]
+                  - row:
+                    - cell "107 points by brudgers 2 hours ago | hide | 25 comments":
+                      - role=link[name="brudgers"]
+                      - role=link[name="2 hours ago"] >> nth=1
+                      - role=link[name="hide"] >> nth=4
+                      - role=link[name="25 comments"]
+                  - row:
+                    - cell "6."
+                    - cell:
+                      - link [id="up_48024859"]
+                    - cell "Computer Use Is 45x More Expensive Than Structured APIs (reflex.dev)":
+                      - role=link[name="Computer Use Is 45x More Expensive Than Structured APIs"]
+                      - role=link[name="reflex.dev"]
+                  - row:
+                    - cell "98 points by palashawas 2 hours ago | hide | 68 comments":
+                      - role=link[name="palashawas"]
+                      - role=link[name="2 hours ago"] >> nth=2
+                      - role=link[name="hide"] >> nth=5
+                      - role=link[name="68 comments"]
+                  - row:
+                    - cell "7."
+                    - cell:
+                      - link [id="up_48026021"]
+                    - cell "GLM-5V-Turbo: Toward a Native Foundation Model for Multimodal Agents (arxiv.org)":
+                      - role=link[name="GLM-5V-Turbo: Toward a Native Foundation Model for Multimodal Agents"]
+                      - role=link[name="arxiv.org"]
+                  - row:
+                    - cell "25 points by gmays 43 minutes ago | hide | 3 comments":
+                      - role=link[name="gmays"]
+                      - role=link[name="43 minutes ago"]
+                      - role=link[name="hide"] >> nth=6
+                      - role=link[name="3 comments"] >> nth=1
+                  - row:
+                    - cell "8."
+                    - cell:
+                      - link [id="up_48024358"]
+                    - cell "I'm Scared About Biological Computing (kuber.studio)":
+                      - role=link[name="I'm Scared About Biological Computing"]
+                      - role=link[name="kuber.studio"]
+                  - row:
+                    - cell "48 points by kuberwastaken 2 hours ago | hide | 36 comments":
+                      - role=link[name="kuberwastaken"]
+                      - role=link[name="2 hours ago"] >> nth=3
+                      - role=link[name="hide"] >> nth=7
+                      - role=link[name="36 comments"]
+                  - row:
+                    - cell "9."
+                    - cell "Proliferate (YC S25) Is Hiring- 200k for junior engineers (ycombinator.com)":
+                      - role=link[name="Proliferate (YC S25) Is Hiring- 200k for junior engineers"]
+                      - role=link[name="ycombinator.com"]
+                  - row:
+                    - cell "1 hour ago | hide":
+                      - role=link[name="1 hour ago"] >> nth=1
+                      - role=link[name="hide"] >> nth=8
+                  - row:
+                    - cell "10."
+                    - cell:
+                      - link [id="up_48024364"]
+                    - cell "UK: Two millionth electric car registered as market rebounds strongly (smmt.co.uk)":
+                      - role=link[name="UK: Two millionth electric car registered as market rebounds strongly"]
+                      - role=link[name="smmt.co.uk"]
+                  - row:
+                    - cell "120 points by kieranmaine 2 hours ago | hide | 136 comments":
+                      - role=link[name="kieranmaine"]
+                      - role=link[name="2 hours ago"] >> nth=4
+                      - role=link[name="hide"] >> nth=9
+                      - role=link[name="136 comments"]
+                  - row:
+                    - cell "11."
+                    - cell:
+                      - link [id="up_47962032"]
+                    - cell "Should I Run Plain Docker Compose in Production in 2026? (distr.sh)":
+                      - role=link[name="Should I Run Plain Docker Compose in Production in 2026?"]
+                      - role=link[name="distr.sh"]
+                  - row:
+                    - cell "269 points by pmig 9 hours ago | hide | 205 comments":
+                      - role=link[name="pmig"]
+                      - role=link[name="9 hours ago"] >> nth=0
+                      - role=link[name="hide"] >> nth=10
+                      - role=link[name="205 comments"]
+                  - row:
+                    - cell "12."
+                    - cell:
+                      - link [id="up_48019163"]
+                    - cell "Async Rust never left the MVP state (tweedegolf.nl)":
+                      - role=link[name="Async Rust never left the MVP state"]
+                      - role=link[name="tweedegolf.nl"]
+                  - row:
+                    - cell "387 points by pjmlp 11 hours ago | hide | 212 comments":
+                      - role=link[name="pjmlp"]
+                      - role=link[name="11 hours ago"] >> nth=0
+                      - role=link[name="hide"] >> nth=11
+                      - role=link[name="212 comments"]
+                  - row:
+                    - cell "13."
+                    - cell:
+                      - link [id="up_47999391"]
+                    - cell "Collaborative Editing in CodeMirror (marijnhaverbeke.nl)":
+                      - role=link[name="Collaborative Editing in CodeMirror"]
+                      - role=link[name="marijnhaverbeke.nl"]
+                  - row:
+                    - cell "29 points by luu 2 hours ago | hide | 2 comments":
+                      - role=link[name="luu"]
+                      - role=link[name="2 hours ago"] >> nth=5
+                      - role=link[name="hide"] >> nth=12
+                      - role=link[name="2 comments"] >> nth=0
+                  - row:
+                    - cell "14."
+                    - cell:
+                      - link [id="up_48021561"]
+                    - cell "iOS 27 is adding a 'Create a Pass' button to Apple Wallet (alen.ro)":
+                      - role=link[name="iOS 27 is adding a 'Create a Pass' button to Apple Wallet"]
+                      - role=link[name="alen.ro"]
+                  - row:
+                    - cell "305 points by alentodorov 6 hours ago | hide | 249 comments":
+                      - role=link[name="alentodorov"]
+                      - role=link[name="6 hours ago"] >> nth=0
+                      - role=link[name="hide"] >> nth=13
+                      - role=link[name="249 comments"]
+                  - row:
+                    - cell "15."
+                    - cell:
+                      - link [id="up_47986331"]
+                    - cell "Docker 29 has changed its default image store for new installs (docker.com)":
+                      - role=link[name="Docker 29 has changed its default image store for new installs"]
+                      - role=link[name="docker.com"]
+                  - row:
+                    - cell "93 points by neitsab 6 hours ago | hide | 45 comments":
+                      - role=link[name="neitsab"]
+                      - role=link[name="6 hours ago"] >> nth=1
+                      - role=link[name="hide"] >> nth=14
+                      - role=link[name="45 comments"]
+                  - row:
+                    - cell "16."
+                    - cell:
+                      - link [id="up_48025828"]
+                    - cell "Quantum Key Distribution (QKD) and Quantum Cryptography (QC) (nsa.gov)":
+                      - role=link[name="Quantum Key Distribution (QKD) and Quantum Cryptography (QC)"]
+                      - role=link[name="nsa.gov"]
+                  - row:
+                    - cell "13 points by mooreds 58 minutes ago | hide | 2 comments":
+                      - role=link[name="mooreds"]
+                      - role=link[name="58 minutes ago"]
+                      - role=link[name="hide"] >> nth=15
+                      - role=link[name="2 comments"] >> nth=1
+                  - row:
+                    - cell "17."
+                    - cell:
+                      - link [id="up_48023496"]
+                    - cell:
+                      - role=link[name="Show HN: Airbyte Agents – context for agents across multiple data sources"]
+                  - row:
+                    - cell "46 points by mtricot 3 hours ago | hide | 6 comments":
+                      - role=link[name="mtricot"]
+                      - role=link[name="3 hours ago"] >> nth=1
+                      - role=link[name="hide"] >> nth=16
+                      - role=link[name="6 comments"] >> nth=0
+                  - row:
+                    - cell "18."
+                    - cell:
+                      - link [id="up_47993240"]
+                    - cell "Comparing the Z80 and 6502 to Their Relatives (bumbershootsoft.wordpress.com)":
+                      - role=link[name="Comparing the Z80 and 6502 to Their Relatives"]
+                      - role=link[name="bumbershootsoft.wordpress.com"]
+                  - row:
+                    - cell "78 points by ibobev 7 hours ago | hide | 5 comments":
+                      - role=link[name="ibobev"]
+                      - role=link[name="7 hours ago"]
+                      - role=link[name="hide"] >> nth=17
+                      - role=link[name="5 comments"]
+                  - row:
+                    - cell "19."
+                    - cell:
+                      - link [id="up_48007713"]
+                    - cell "Adding a feature to a closed-source app (stavros.io)":
+                      - role=link[name="Adding a feature to a closed-source app"]
+                      - role=link[name="stavros.io"]
+                  - row:
+                    - cell "11 points by stavros 1 hour ago | hide | 3 comments":
+                      - role=link[name="stavros"]
+                      - role=link[name="1 hour ago"] >> nth=2
+                      - role=link[name="hide"] >> nth=18
+                      - role=link[name="3 comments"] >> nth=2
+                  - row:
+                    - cell "20."
+                    - cell:
+                      - link [id="up_48026349"]
+                    - cell "California farmers to destroy 420k peach trees following Del Monte bankruptcy (sfgate.com)":
+                      - role=link[name="California farmers to destroy 420k peach trees following Del Monte bankruptcy"]
+                      - role=link[name="sfgate.com"]
+                  - row:
+                    - cell "23 points by littlexsparkee 22 minutes ago | hide | 3 comments":
+                      - role=link[name="littlexsparkee"]
+                      - role=link[name="22 minutes ago"]
+                      - role=link[name="hide"] >> nth=19
+                      - role=link[name="3 comments"] >> nth=3
+                  - row:
+                    - cell "21."
+                    - cell:
+                      - link [id="up_48018066"]
+                    - cell "Empty Screenings – Finds AMC movie screenings with few or no tickets sold (walzr.com)":
+                      - role=link[name="Empty Screenings – Finds AMC movie screenings with few or no tickets sold"]
+                      - role=link[name="walzr.com"]
+                  - row:
+                    - cell "280 points by MrBuddyCasino 14 hours ago | hide | 236 comments":
+                      - role=link[name="MrBuddyCasino"]
+                      - role=link[name="14 hours ago"]
+                      - role=link[name="hide"] >> nth=20
+                      - role=link[name="236 comments"]
+                  - row:
+                    - cell "22."
+                    - cell:
+                      - link [id="up_48020063"]
+                    - cell "When everyone has AI and the company still learns nothing (robert-glaser.de)":
+                      - role=link[name="When everyone has AI and the company still learns nothing"]
+                      - role=link[name="robert-glaser.de"]
+                  - row:
+                    - cell "222 points by youngbrioche 9 hours ago | hide | 150 comments":
+                      - role=link[name="youngbrioche"]
+                      - role=link[name="9 hours ago"] >> nth=1
+                      - role=link[name="hide"] >> nth=21
+                      - role=link[name="150 comments"]
+                  - row:
+                    - cell "23."
+                    - cell:
+                      - link [id="up_48022596"]
+                    - cell "Simple Meta-Harness on Islo.dev (zozo123.github.io)":
+                      - role=link[name="Simple Meta-Harness on Islo.dev"]
+                      - role=link[name="zozo123.github.io"]
+                  - row:
+                    - cell "34 points by zozo123-IB 4 hours ago | hide | 17 comments":
+                      - role=link[name="zozo123-IB"]
+                      - role=link[name="4 hours ago"] >> nth=0
+                      - role=link[name="hide"] >> nth=22
+                      - role=link[name="17 comments"]
+                  - row:
+                    - cell "24."
+                    - cell:
+                      - link [id="up_48022900"]
+                    - cell "Incident with Actions (githubstatus.com)":
+                      - role=link[name="Incident with Actions"]
+                      - role=link[name="githubstatus.com"]
+                  - row:
+                    - cell "132 points by pera 4 hours ago | hide | 70 comments":
+                      - role=link[name="pera"]
+                      - role=link[name="4 hours ago"] >> nth=1
+                      - role=link[name="hide"] >> nth=23
+                      - role=link[name="70 comments"]
+                  - row:
+                    - cell "25."
+                    - cell:
+                      - link [id="up_48023533"]
+                    - cell "Agents for financial services and insurance (anthropic.com)":
+                      - role=link[name="Agents for financial services and insurance"]
+                      - role=link[name="anthropic.com"]
+                  - row:
+                    - cell "111 points by louiereederson 3 hours ago | hide | 90 comments":
+                      - role=link[name="louiereederson"]
+                      - role=link[name="3 hours ago"] >> nth=2
+                      - role=link[name="hide"] >> nth=24
+                      - role=link[name="90 comments"]
+                  - row:
+                    - cell "26."
+                    - cell:
+                      - link [id="up_48022742"]
+                    - cell "AI didn't delete your database, you did (idiallo.com)":
+                      - role=link[name="AI didn't delete your database, you did"]
+                      - role=link[name="idiallo.com"]
+                  - row:
+                    - cell "403 points by Brajeshwar 4 hours ago | hide | 217 comments":
+                      - role=link[name="Brajeshwar"]
+                      - role=link[name="4 hours ago"] >> nth=2
+                      - role=link[name="hide"] >> nth=25
+                      - role=link[name="217 comments"]
+                  - row:
+                    - cell "27."
+                    - cell:
+                      - link [id="up_48019219"]
+                    - cell "Google Chrome silently installs a 4 GB AI model on your device without consent (thatprivacyguy.com)":
+                      - role=link[name="Google Chrome silently installs a 4 GB AI model on your device without consent"]
+                      - role=link[name="thatprivacyguy.com"]
+                  - row:
+                    - cell "860 points by john-doe 11 hours ago | hide | 590 comments":
+                      - role=link[name="john-doe"]
+                      - role=link[name="11 hours ago"] >> nth=1
+                      - role=link[name="hide"] >> nth=26
+                      - role=link[name="590 comments"]
+                  - row:
+                    - cell "28."
+                    - cell:
+                      - link [id="up_48019025"]
+                    - cell "Lessons for Agentic Coding: What should we do when code is cheap? (dbreunig.com)":
+                      - role=link[name="Lessons for Agentic Coding: What should we do when code is cheap?"]
+                      - role=link[name="dbreunig.com"]
+                  - row:
+                    - cell "188 points by ingve 11 hours ago | hide | 194 comments":
+                      - role=link[name="ingve"]
+                      - role=link[name="11 hours ago"] >> nth=2
+                      - role=link[name="hide"] >> nth=27
+                      - role=link[name="194 comments"]
+                  - row:
+                    - cell "29."
+                    - cell:
+                      - link [id="up_47993181"]
+                    - cell "The first photo published in a newspaper (phsne.org)":
+                      - role=link[name="The first photo published in a newspaper"]
+                      - role=link[name="phsne.org"]
+                  - row:
+                    - cell "37 points by geuis 5 hours ago | hide | 15 comments":
+                      - role=link[name="geuis"]
+                      - role=link[name="5 hours ago"]
+                      - role=link[name="hide"] >> nth=28
+                      - role=link[name="15 comments"]
+                  - row:
+                    - cell "30."
+                    - cell:
+                      - link [id="up_47987463"]
+                    - cell "Did I photograph the Aurora or was it something else? (2016) (lancs.ac.uk)":
+                      - role=link[name="Did I photograph the Aurora or was it something else? (2016)"]
+                      - role=link[name="lancs.ac.uk"]
+                  - row:
+                    - cell "16 points by susam 3 hours ago | hide | 6 comments":
+                      - role=link[name="susam"]
+                      - role=link[name="3 hours ago"] >> nth=3
+                      - role=link[name="hide"] >> nth=29
+                      - role=link[name="6 comments"] >> nth=1
+                  - row:
+                    - cell:
+                      - role=link[name="More"]
+          - layouttablerow:
+            - layouttablecell "Consider applying for YC's Summer 2026 batch! Applications are open till May 4 Guidelines | FAQ | Lists | API | Security | Legal | Apply to YC | Contact Search:":
+              - role=link[name="Consider applying for YC's Summer 2026 batch! Applications are open till May 4"]
+                - role=link[name="Guidelines"]
+                - role=link[name="FAQ"]
+                - role=link[name="Lists"]
+                - role=link[name="API"]
+                - role=link[name="Security"]
+                - role=link[name="Legal"]
+                - role=link[name="Apply to YC"]
+                - role=link[name="Contact"]
+                - role=textbox

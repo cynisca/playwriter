@@ -1,0 +1,31 @@
+{
+  "name": "pwl",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "pwl": "bin/pwl"
+  },
+  "scripts": {
+    "fixtures:serve": "tsx fixtures/server.ts",
+    "fixtures:capture": "tsx fixtures/capture.ts",
+    "bench:baseline": "tsx bench/run-baseline.ts",
+    "bench:candidate": "tsx bench/run-candidate.ts",
+    "bench:report": "tsx bench/report.ts",
+    "bench:canonical": "tsx bench/run-candidate.ts --candidate=collapse-passthrough+drop-redundant-names+drop-redundant-ids+prune-empty-leaves+truncate-text+compact-format",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.0",
+    "hono": "^4.6.0",
+    "playwright": "^1.48.0",
+    "tiktoken": "^1.0.17",
+    "zod": "^3.23.0"
+  }
+}

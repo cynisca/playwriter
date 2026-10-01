@@ -1,0 +1,30 @@
+    - banner:
+        - text: "Acme"
+        - navigation "Primary":
+          - list:
+            - listitem:
+              - role=link[name="Home"]
+            - listitem:
+              - role=link[name="Pricing"]
+            - listitem:
+              - role=link[name="Docs"]
+            - listitem:
+              - role=link[name="Sign in"]
+            - listitem:
+              - role=button[name="Sign up"]
+    - main:
+      - region:
+        - heading "Welcome"
+        - paragraph:
+          - text: "The fastest way to ship your next idea. No setup, no config — just build."
+          - role=button[name="Get started"]
+          - role=link[name="Learn more"]
+    - contentinfo:
+        - text: "© 2026 Acme, Inc."
+        - list:
+          - listitem:
+            - role=link[name="Privacy"]
+          - listitem:
+            - role=link[name="Terms"]
+
+use refToLocator({ ref: 'e3' }) to get locators for ref strings.

@@ -1,0 +1,26 @@
+#!/bin/bash
+# Launcher for pwl. Resolve symlinks so `npm link` (which symlinks this into
+# /opt/homebrew/bin) still finds the TS source alongside us.
+SCRIPT="${BASH_SOURCE[0]}"
+while [ -L "$SCRIPT" ]; do
+  TARGET="$(readlink "$SCRIPT")"
+  case "$TARGET" in
+    /*) SCRIPT="$TARGET" ;;
+    *) SCRIPT="$(dirname "$SCRIPT")/$TARGET" ;;
+  esac
+done
+DIR="$(cd "$(dirname "$SCRIPT")" && pwd)"
+ROOT="$(cd "$DIR/.." && pwd)"
+# Fast path: register tsx via node's --import hook directly. This avoids `npx`,
+# whose package re-resolution adds ~0.45s of pure startup overhead to EVERY
+# call. Falls back to npx if the tsx loader isn't where we expect.
+LOADER="$ROOT/node_modules/tsx/dist/loader.mjs"
+WORKSPACE_ROOT="$(cd "$ROOT/.." && pwd)"
+WORKSPACE_LOADER="$WORKSPACE_ROOT/node_modules/tsx/dist/loader.mjs"
+if [ -f "$LOADER" ]; then
+  exec node --import "file://$LOADER" "$DIR/pwl.ts" "$@"
+elif [ -f "$WORKSPACE_LOADER" ]; then
+  exec node --import "file://$WORKSPACE_LOADER" "$DIR/pwl.ts" "$@"
+else
+  exec npx --prefix="$ROOT" tsx "$DIR/pwl.ts" "$@"
+fi

@@ -1,0 +1,13 @@
+    - main:
+      - heading "Sign in"
+        - labeltext:
+          - text: "Email"
+        - textbox "Email" [id="email"]
+        - labeltext:
+          - text: "Password"
+        - textbox "Password" [id="password"]
+          - checkbox "Remember me" [id="remember"]
+        - role=link[name="Forgot password?"]
+      - role=button[name="Sign in"]
+      - text: "Don't have an account?"
+      - role=link[name="Create account"]
