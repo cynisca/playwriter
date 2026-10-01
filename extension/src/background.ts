@@ -1241,6 +1241,12 @@ async function attachTab(
   tabId: number,
   { skipAttachedEvent = false }: { skipAttachedEvent?: boolean } = {},
 ): Promise<AttachTabResult> {
+  // A service-worker wake can discover debugger sessions left behind by its
+  // previous lifetime. Finish that one-time cleanup before attaching anything
+  // new; otherwise resetDebugger() can detach the tab immediately after
+  // chrome.debugger.attach() succeeds.
+  await debuggerResetPromise
+
   const debuggee = { tabId }
   let debuggerAttached = false
 
@@ -1573,9 +1579,18 @@ async function resetDebugger(): Promise<void> {
   let targets = await chrome.debugger.getTargets()
   targets = targets.filter((x) => x.tabId && x.attached)
   logger.log(`found ${targets.length} existing debugger targets. detaching them before background script starts`)
-  for (const target of targets) {
-    await chrome.debugger.detach({ tabId: target.tabId })
-  }
+  await Promise.all(
+    targets.map(async (target) => {
+      try {
+        await chrome.debugger.detach({ tabId: target.tabId })
+      } catch (error) {
+        // Targets can disappear between getTargets() and detach(). Startup
+        // cleanup is best-effort; one stale target must not poison the shared
+        // barrier awaited by every future attachTab() call.
+        logger.debug('Could not detach stale debugger target during startup:', target.tabId, error)
+      }
+    }),
+  )
 }
 
 // Our extension IDs - allow attaching to our own extension pages for debugging
@@ -1710,10 +1725,14 @@ async function updateIcons(): Promise<void> {
       return iconConfig.badgeText
     })()
 
-    void chrome.action.setIcon({ tabId, path: iconConfig.path })
-    void chrome.action.setTitle({ tabId, title })
-    if (iconConfig.badgeColor) void chrome.action.setBadgeBackgroundColor({ tabId, color: iconConfig.badgeColor })
-    void chrome.action.setBadgeText({ tabId, text: badgeText })
+    // A tab can close between chrome.tabs.query() above and these calls, making
+    // each reject with "No tab with id: N." `void` only silences the floating-promise
+    // lint - it does not attach a rejection handler - so those became unhandled
+    // rejections and spun the relay at 100% CPU. Swallow the dead-tab race.
+    chrome.action.setIcon({ tabId, path: iconConfig.path }).catch(() => {})
+    chrome.action.setTitle({ tabId, title }).catch(() => {})
+    if (iconConfig.badgeColor) chrome.action.setBadgeBackgroundColor({ tabId, color: iconConfig.badgeColor }).catch(() => {})
+    chrome.action.setBadgeText({ tabId, text: badgeText }).catch(() => {})
   }
 }
 
@@ -1769,8 +1788,12 @@ async function onActionClicked(tab: chrome.tabs.Tab): Promise<void> {
   }
 }
 
-resetDebugger()
-connectionManager.maintainLoop()
+const debuggerResetPromise: Promise<void> = resetDebugger().catch((error) => {
+  logger.warn('Failed to reset stale debugger targets:', error)
+})
+void debuggerResetPromise.then(() => {
+  void connectionManager.maintainLoop()
+})
 
 chrome.contextMenus
   .remove('playwriter-pin-element')
@@ -1887,9 +1910,11 @@ setInterval(checkMemory, 5000)
 // Initial memory check
 checkMemory()
 
-chrome.tabs.onRemoved.addListener(onTabRemoved)
-chrome.tabs.onActivated.addListener(onTabActivated)
-chrome.action.onClicked.addListener(onActionClicked)
+// Async listeners must not be passed bare: addListener ignores the returned
+// promise, so any rejection surfaces as an unhandled rejection.
+chrome.tabs.onRemoved.addListener((tabId) => { onTabRemoved(tabId).catch((e) => logger.debug('onTabRemoved failed:', e)) })
+chrome.tabs.onActivated.addListener((info) => { onTabActivated(info).catch((e) => logger.debug('onTabActivated failed:', e)) })
+chrome.action.onClicked.addListener((tab) => { onActionClicked(tab).catch((e) => logger.debug('onActionClicked failed:', e)) })
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   void updateIcons()
   if (changeInfo.groupId !== undefined) {
