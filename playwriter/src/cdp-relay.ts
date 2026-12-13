@@ -30,7 +30,7 @@ import { createCdpLogger, type CdpLogEntry, type CdpLogger } from './cdp-log.js'
 import { RecordingRelay } from './recording-relay.js'
 import { appendSessionToWsUrl } from './chrome-discovery.js'
 import * as relayState from './relay-state.js'
-import { createFocusGuard, isAllowFocusStealEnv } from './focus-guard.js'
+import { isAllowFocusStealEnv, shouldSuppressFocusSteal } from './focus-guard.js'
 
 /**
  * Checks if a target should be filtered out (not exposed to Playwright).
@@ -109,7 +109,6 @@ export async function startPlayWriterCDPRelayServer({
   const store = relayState.createRelayStore()
   // Agents must never take the user's foreground app. See focus-guard.ts.
   const allowFocusSteal = isAllowFocusStealEnv()
-  const focusGuard = createFocusGuard({ logger })
   const extensionDownloadBehavior = new Map<string, Protocol.Browser.SetDownloadBehaviorRequest>()
 
   const resolvedCdpLogger = cdpLogger || createCdpLogger()
@@ -720,7 +719,7 @@ export async function startPlayWriterCDPRelayServer({
       // macOS app. Captures and input work on background tabs without them.
       case 'Page.bringToFront':
       case 'Target.activateTarget': {
-        if (allowFocusSteal) {
+        if (!shouldSuppressFocusSteal({ method, allowFocusSteal })) {
           break
         }
         logger?.log(pc.gray(`[Relay] Suppressed ${method} (set PLAYWRITER_ALLOW_FOCUS_STEAL=1 to allow)`))
@@ -1191,7 +1190,6 @@ export async function startPlayWriterCDPRelayServer({
           })
 
           emitter.emit('cdp:command', { clientId, command: message })
-          focusGuard.arm()
 
           const boundExtensionId = getBoundExtensionIdForClient()
           const extensionConn = getExtensionConnection(boundExtensionId)
@@ -2289,7 +2287,6 @@ export async function startPlayWriterCDPRelayServer({
       })
       server.close()
       emitter.removeAllListeners()
-      focusGuard.dispose()
     },
     on<K extends keyof RelayServerEvents>(event: K, listener: RelayServerEvents[K]) {
       emitter.on(event, listener as (...args: unknown[]) => void)
